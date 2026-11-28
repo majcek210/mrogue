@@ -1,103 +1,370 @@
+import javax.lang.model.element.ModuleElement.DirectiveKind;
+
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 
 public class Game {
 
     static final int W = 40, H = 10;
+    static final int RGW = 40, RGH = 40; //how many cells / rooms there can be
+    static final int fps = 60;
 
-    static public class gameRoomIndex {
-        int xIndex = 1;
-        int yIndex = 1;
+
+    enum RoomType {
+        Start,
+        Hall,
+    }
+
+    public enum CordDirecton {
+        N, S, E, W
+    }
+
+    static public class RoomIndex {
+        int x;
+        int y;
+
+        RoomIndex(int x, int y) {
+            this.x = x;
+            this.y = y;
+        }
     }
   
     static class GameRoom {
-        char[][] room;
+        char[][] titles;
 
-        GameRoom(int width, int height) {
-            room = new char[height][width];
+        RoomType type;
+
+        boolean visited = false;
+
+
+        GameRoom(RoomType type) {
+            this.type = type;
+            this.titles = new char[H][W];
+
+            generate();
+        }
+
+        void generate() {
+
+            for (int y = 0; y < H; y++) {
+                for (int x = 0; x < W; x++) {
+                    if ( x == 0 || x == W -1 || y == 0 || y == H - 1) {
+                        titles[y][x] = '#';
+                    } else {
+                        titles[y][x] = '.';
+                    }
+                }
+            }
+
+            switch (type) {
+
+                case Start:
+                    generateStartRoom();
+                    break;
+                case Hall:
+                    generateHall();
+                    break;
+            }
+        }
+            
+        private void generateStartRoom() {
+            // fisrt do something for start room
+            addDoor(CordDirecton.E);
+        }
+        private void generateHall() {
+                //do something here 
+                addDoor(CordDirecton.E);
+        }
+
+        
+        void addDoor(CordDirecton direction) {
+
+            switch (direction) {
+
+                case N:
+                    titles[0][W / 2] = '|';
+                    break;
+
+                case S:
+                    titles[H - 1][W / 2] = '|';
+                    break;
+
+                case E:
+                    titles[H / 2][W - 1] = '|';
+                    break;
+
+                case W:
+                    titles[H / 2][0] = '|';
+                    break;
+            }
         }
     }
 
-    static GameRoom[][] rooms = new GameRoom[H][W];
-    static gameRoomIndex currentRoom = new gameRoomIndex();
 
-    public static GameRoom retriveRoom(int xIndex, int yIndex) {
-        return rooms[yIndex][xIndex];
-    }
-
-    public static void createRoom(int xIndex, int yIndex) {
-        rooms[yIndex][xIndex] = new GameRoom(W,H);
-    }
-
-
-
-    
+    static GameRoom[][] rooms = new GameRoom[RGH][RGW];
+    static RoomIndex currentRoom = new RoomIndex(
+        RGW / 2,
+        RGH / 2
+    );
 
     static int px =  W / 2;
     static int py = H / 2;
     private static char latestInput = ' ';
 
-    static int fps = 60;
-
-
-    private static boolean draw(int xRoomIndex, int yRoomIndex) {
-        final GameRoom map = retriveRoom(xRoomIndex, yRoomIndex);
-        if (map == null) {
-            return false;
+    
+    static GameRoom retriveRoom(int xIndex, int yIndex) {
+        if (xIndex < 0 || xIndex >= RGW || yIndex < 0 || yIndex >= RGH) {
+            return null;
         }
-        for (int yIndex = 0; yIndex < H; yIndex++) {
-            for (int xIndex = 0; xIndex < W; xIndex++) {
-                if (xIndex == 0 || xIndex == W - 1) {
-                    map.room[yIndex][xIndex] = '#';
-                    continue;
-                } else if (yIndex == 0 || yIndex == H - 1) {
-                    map.room[yIndex][xIndex] = '#';
-                    continue;
 
-                }
-                map.room[yIndex][xIndex] = '.';
-            }
-        }
-        if ((px > 0 && px < W) && (py > 0 && py < H)) {
-            map.room[py][px] = '@';
-        }
-        return true;
+        return rooms[yIndex][xIndex];
     }
 
+    static boolean validateRoom(int x, int y) {
+        return x >= 0 && x < RGW && y >= 0 && y < RGH;
+    }
+
+    static RoomType generateRoomType() {
+        // decide here some how
+        return RoomType.Hall;
+    }
+
+    static GameRoom createRoom(int x, int y, RoomType type) {
+
+        if (!validateRoom(x, y)) {
+            return null;
+        }
+
+        if (rooms[y][x] != null) {
+            return rooms[y][x];
+        }
+
+        GameRoom room = new GameRoom(type);
+
+        rooms[y][x] = room;
+
+        return room;
+    }
+
+
+    static GameRoom guaranteRoom(int x, int y) {
+        if (!validateRoom(x, y)) {
+            return null;
+        }
+
+        GameRoom room = retriveRoom(x, y);
+
+        if (room == null) {
+            room = createRoom(x, y, generateRoomType());
+        }
+
+        return room;
+    }
+
+    //connect the rooms
+
+    static int getRoomX(CordDirecton direction) {
+        switch (direction) {
+            case E:
+                return 1;
+            case W:
+                return -1;
+            default: 
+                return 0;
+        }
+    }
+
+    static int getRoomY(CordDirecton directon) {
+
+        switch (directon) {
+
+            case S:
+                return 1;
+            case N:
+                return -1;
+            default:
+                return 0;
+        }
+    }
+
+    static CordDirecton reverseDirection(CordDirecton direction) {
+        switch (direction) {
+            case N:
+                return CordDirecton.S;
+            case S:
+                return CordDirecton.N;
+            case E:
+                return CordDirecton.W;
+            case W:
+                return CordDirecton.E;
+        }
+        return null;
+    }
+
+    static void connectTwoRooms(int x, int y, CordDirecton direction) {
+        int nextX = x + getRoomX(direction);
+        int nextY = y + getRoomY(direction);
+
+        if (!validateRoom(nextX, nextY)) return;
+
+        GameRoom current = retriveRoom(x, y);
+        GameRoom next = guaranteRoom(nextX, nextY);
+
+        if (current == null || next == null) return;
+
+        current.addDoor(direction);
+        next.addDoor(reverseDirection(direction));
+    }
+
+    static boolean changeRoom(CordDirecton direction) {
+        int nextX = currentRoom.x + getRoomX(direction);
+        int nextY = currentRoom.y + getRoomY(direction);
+
+        if (!validateRoom(nextX, nextY)) return false;
+
+        GameRoom current = retriveRoom(
+            currentRoom.x,
+            currentRoom.y
+        );
+
+        GameRoom next = guaranteRoom(nextX, nextY);
+
+        if (current == null || next == null) {
+            return false;
+        }
+
+        connectTwoRooms(currentRoom.x, currentRoom.y, direction);
+
+        currentRoom.x = nextX;
+        currentRoom.y = nextY;
+
+        switch (direction) {
+
+            case E:
+                px = 1;
+                py = H / 2;
+                break;
+
+            case W:
+                px = W - 2;
+                py = H / 2;
+                break;
+
+            case N:
+                px = W / 2;
+                py = H - 2;
+                break;
+
+            case S:
+                px = W / 2;
+                py = 1;
+                break;
+        }
+
+        next.visited = true;
+
+        return true;
+
+    }
+
+
     private static void render() {
-        final GameRoom map = retriveRoom(currentRoom.xIndex, currentRoom.yIndex);
-        if (map == null) {
-            return;
+        GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
+
+        if (room == null) return;
+
+        
+        for (int y = 0; y < H; y++) {
+
+            StringBuilder line = new StringBuilder();
+
+            for (int x = 0; x < W; x++) {
+
+                if (x == px && y == py) {
+                    line.append('@');
+                } else {
+                    line.append(room.titles[y][x]);
+                }
+            }
+
+            System.out.println(line);
         }
-        for (int yLevel = 0; yLevel < H; yLevel++) {
-            System.out.println(map.room[yLevel]);
-        }
+
+        System.out.println();
+
+        System.out.println("Room: (" + currentRoom.x + ", " + currentRoom.y + ")");
+
+        System.out.println("Pos: (" + px + ", " + py + ")");
     }
 
 
     public enum gameCordinate { X , Y }
 
-    private static boolean move(gameCordinate direction, int steps) {
+    private static boolean move(CordDirecton direction) {
+        int targetX = px;
+        int targetY = py;
 
-        final GameRoom map = retriveRoom(currentRoom.xIndex, currentRoom.yIndex);
-        if (direction == gameCordinate.X) {
-            int target = px + steps;
+        switch (direction) {
 
-            boolean isValid = (py >= 0 && py < H && target >= 0 && target <= W && map.room[py][target] != '#');
-            if (isValid) {
-                px = target;
-            }
-            return isValid;
-        } else if (direction == gameCordinate.Y) {
-            int target = py + steps;
-            boolean isValid = (px >= 0 && px < W && target >= 0 && target <= H && map.room[target][px] != '#');
-
-            if (isValid) {
-                py = target;
-            }
-            return isValid;
+            case N:
+                targetY--;
+                break;
+            case S: 
+                targetY++;
+                break;
+            case E:
+                targetX++;
+                break;
+            case W:
+                targetX--;
+                break;
         }
-        return false;
+
+        GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
+
+        if (room == null) {
+            return false;
+        }
+        if (targetX < 0 || targetX >= W ||
+            targetY < 0 || targetY >= H) {
+
+            return false;
+        }
+
+        char targetTile = room.titles[targetY][targetX];
+
+        if (targetTile == '#') {
+            return false;
+        }
+
+        if (targetTile == '|') {
+
+            CordDirecton doorDirection = null;
+
+            if (targetX == W - 1) {
+                doorDirection = CordDirecton.E;
+            } else if (targetX == 0) {
+                doorDirection = CordDirecton.W;
+            } else if (targetY == 0) {
+                doorDirection = CordDirecton.S;
+            } else if (targetY == H - 1) {
+                doorDirection = CordDirecton.N;
+            }
+
+            if (doorDirection == null) {
+                return false;
+            }
+
+            return changeRoom(doorDirection);
+        }
+
+        px = targetX;
+        py = targetY;
+
+
+        return true;
+
+
     }
 
     static final long frameWait = 1000 / fps;
@@ -106,7 +373,8 @@ public class Game {
     public static void game() {
 
 
-        createRoom(1,1);
+        createRoom(currentRoom.x, currentRoom.y, RoomType.Start);
+    
         try (Terminal terminal = TerminalBuilder.builder()
             .system(true)
             .jansi(false)
@@ -128,16 +396,16 @@ public class Game {
                 case 'q':
                     break;
                 case 'w':
-                    move(gameCordinate.Y, -1);
+                    move(CordDirecton.N);
                     break;
                 case 's':
-                    move(gameCordinate.Y, 1);
+                    move(CordDirecton.S);
                     break;
                 case 'd':
-                    move(gameCordinate.X, 1);
+                    move(CordDirecton.E);
                     break;
                 case 'a':
-                    move(gameCordinate.X, -1);
+                    move(CordDirecton.W);
                     break;
                 
             }
@@ -145,7 +413,6 @@ public class Game {
                 break;
             }
             long startTime = System.currentTimeMillis();
-            draw(currentRoom.xIndex, currentRoom.yIndex);
 
             System.out.print("\033[?25l\033[2J\033[H");
             System.out.flush();
