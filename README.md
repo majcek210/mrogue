@@ -32,7 +32,7 @@ Run it in a real terminal (Windows Terminal or the VS Code terminal). It doesn't
 
 ## AI usage
 
-AI was used to find bugs and help with some parts of the code, like the bullets and enemies. I went through the code myself and fixed bugs on my own where I could.
+AI was used to find bugs and help with some parts of the code, like the bullets and enemies. I went through the code myself and fixed bugs on my own where I could. The build script was written by AI.
 
 ## Note for reviewers
 

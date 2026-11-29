@@ -1,0 +1,37 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Build jar and exe
+        shell: pwsh
+        run: ./build.ps1 ${{ github.ref_type == 'tag' && github.ref_name || '1.0.0' }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mrogue
+          path: dist/
+
+      - name: Create release
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} dist/mrogue.jar dist/mrogue-windows.zip --title "mrogue ${{ github.ref_name }}" --generate-notes

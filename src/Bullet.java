@@ -29,7 +29,7 @@ public class Bullet {
 
         if (tick % TICKS_PER_MOVE != 0) return;
 
-        int nx = x + dy;
+        int nx = x + dx;
         int ny = y + dy;
 
          if (ny < 0 || ny >= tiles.length || nx < 0 || nx >= tiles[0].length) {
