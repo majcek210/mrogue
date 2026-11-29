@@ -1,5 +1,7 @@
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
+import java.util.ArrayList;
+import java.util.List;
 
 public class Game {
 
@@ -40,6 +42,8 @@ public class Game {
         RoomType type;
 
         boolean visited = false;
+
+        List<Enemy> enemies = new ArrayList<>();
 
 
         GameRoom(RoomType type) {
@@ -84,6 +88,17 @@ public class Game {
             addDoor(CordDirecton.N);
             addDoor(CordDirecton.S);
             addDoor(CordDirecton.W);
+
+            int enemyCount = 1 + (int)(Math.random() * 3); // 1 to 3 enemies
+
+            for (int i = 0; i < enemyCount; i++) {
+                Enemy enemy = new Enemy();
+                // spawn away from the walls so it never sits on a door entry spot
+                enemy.x = 5 + (int)(Math.random() * (W - 10));
+                enemy.y = 2 + (int)(Math.random() * (H - 4));
+                enemies.add(enemy);
+            }
+            //draw it somehow
         }
         private void generateHorizontalHall() {
                 //do something here 
@@ -96,11 +111,11 @@ public class Game {
             switch (direction) {
 
                 case N:
-                    titles[0][W / 2] = '|';
+                    titles[0][W / 2] = '-';
                     break;
 
                 case S:
-                    titles[H - 1][W / 2] = '|';
+                    titles[H - 1][W / 2] = '-';
                     break;
 
                 case E:
@@ -124,6 +139,12 @@ public class Game {
     static int px =  W / 2;
     static int py = H / 2;
     private static char latestInput = ' ';
+
+    static List<Bullet> bullets = new ArrayList<>();
+    static CordDirecton facing = CordDirecton.E; // last direction the player moved
+
+    static final int ENEMY_MOVE_EVERY = 10; // frames between enemy steps (0.5 s at 20 fps)
+    static int enemyTimer = 0;
 
     
     static GameRoom retriveRoom(int xIndex, int yIndex) {
@@ -258,6 +279,9 @@ public class Game {
         currentRoom.x = nextX;
         currentRoom.y = nextY;
 
+        bullets.clear();
+        enemyTimer = 0;
+
         switch (direction) { 
 
             case E:
@@ -307,6 +331,95 @@ public class Game {
 
     }
 
+    private static void shoot() {
+        //projective logic here
+        GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
+        if (room == null) return;
+
+        int dx = getRoomX(facing);
+        int dy = getRoomY(facing);
+        int bx = px + dx;
+        int by = py + dy;
+
+        if (bx < 0 || bx >= W || by < 0 || by >= H) return;
+        if (room.titles[by][bx] != '.') return; // standing against a wall
+
+        bullets.add(new Bullet(bx, by, dx, dy));
+    }
+
+    private static void updateBullets() {
+        GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
+        if (room == null) return;
+
+        for (Bullet b : bullets) {
+            hitEnemy(room, b); // enemy may have walked onto the bullet
+            b.tick(room.titles);
+            hitEnemy(room, b);
+        }
+        bullets.removeIf(b -> !b.alive);
+        room.enemies.removeIf(e -> e.dead);
+    }
+
+    private static void hitEnemy(GameRoom room, Bullet b) {
+        if (!b.alive) return;
+
+        Enemy enemy = enemyAt(room, b.x, b.y);
+        if (enemy != null) {
+            player.score += enemy.hit();
+            b.alive = false;
+        }
+    }
+
+    private static Enemy enemyAt(GameRoom room, int x, int y) {
+        for (Enemy e : room.enemies) {
+            if (!e.dead && e.x == x && e.y == y) return e;
+        }
+        return null;
+    }
+
+    private static void updateEnemies() {
+        GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
+        if (room == null) return;
+
+        enemyTimer++;
+        if (enemyTimer < ENEMY_MOVE_EVERY) return;
+        enemyTimer = 0;
+
+        for (Enemy e : room.enemies) {
+            if (e.dead) continue;
+
+            int distX = px - e.x;
+            int distY = py - e.y;
+
+            // step one tile toward the player, along the longer axis first
+            int nx = e.x;
+            int ny = e.y;
+            if (Math.abs(distX) >= Math.abs(distY)) {
+                nx += Integer.signum(distX);
+            } else {
+                ny += Integer.signum(distY);
+            }
+
+            if (nx == px && ny == py) {
+                removeHeath(1); // enemy attacks instead of moving onto the player
+                if (!gameActive) return;
+                continue;
+            }
+
+            if (room.titles[ny][nx] == '.' && enemyAt(room, nx, ny) == null && !isBulletAt(nx, ny)) {
+                e.x = nx;
+                e.y = ny;
+            }
+        }
+    }
+
+    private static boolean isBulletAt(int x, int y) {
+        for (Bullet b : bullets) {
+            if (b.x == x && b.y == y) return true;
+        }
+        return false;
+    }
+
 
     private static void render() {
         GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
@@ -322,6 +435,10 @@ public class Game {
 
                 if (x == px && y == py) {
                     line.append('@');
+                } else if (enemyAt(room, x, y) != null) {
+                    line.append('E');
+                } else if (isBulletAt(x, y)) {
+                    line.append('*');
                 } else {
                     line.append(room.titles[y][x]);
                 }
@@ -333,13 +450,16 @@ public class Game {
         System.out.println("Room: (" + currentRoom.x + ", " + currentRoom.y + ") | Pos: (" + px + ", " + py + ")");
 
         System.out.println("Health: " + player.health + " | Score: " + player.score);
-        removeHeath(1);
+
+        
     }
 
 
     public enum gameCordinate { X , Y }
 
     private static boolean move(CordDirecton direction) {
+        facing = direction;
+
         int targetX = px;
         int targetY = py;
 
@@ -376,7 +496,7 @@ public class Game {
             return false;
         }
 
-        if (targetTile == '|') {
+        if (targetTile == '|' || targetTile == '-') {
 
             CordDirecton doorDirection = null;
 
@@ -385,9 +505,9 @@ public class Game {
             } else if (targetX == 0) {
                 doorDirection = CordDirecton.W;
             } else if (targetY == 0) {
-                doorDirection = CordDirecton.S;
-            } else if (targetY == H - 1) {
                 doorDirection = CordDirecton.N;
+            } else if (targetY == H - 1) {
+                doorDirection = CordDirecton.S;
             }
 
             if (doorDirection == null) {
@@ -395,6 +515,10 @@ public class Game {
             }
 
             return changeRoom(doorDirection);
+        }
+
+        if (enemyAt(room, targetX, targetY) != null) {
+            return false; // can't walk into an enemy
         }
 
         px = targetX;
@@ -424,25 +548,21 @@ public class Game {
             
             System.out.println("-----------------------------------------------------");
             System.out.println("Welcome to mrogue");
-            System.out.println("Tap(NOT HOLD) WASD for movement | @ - you | q to quit");
+            System.out.println("Tap(NOT HOLD) WASD for movement | e to shoot | @ - you | E - enemy | q to quit");
             System.out.println("Get as much points as you can!");
             System.out.println("-----------------------------------------------------");
             System.out.println("Press any key to continue | v1(alpha) | made by @majcek210");
 
 
-            while (true) {
-                if (terminal.reader().ready()) {
-                    break;
-                }
-            }
+            terminal.reader().read();
         while (true) {
 
-            if (terminal.reader().ready()) {
-                latestInput = (char) terminal.reader().read();
+            int key = terminal.reader().read(1); // waits max 1 ms, returns negative if no key
+            if (key >= 0) {
+                latestInput = (char) key;
             } else {
                 latestInput = ' ';
             }
-            System.out.println(latestInput);
 
             switch (latestInput) {
                 case 'q':
@@ -461,11 +581,22 @@ public class Game {
                 case 'a':
                     move(CordDirecton.W);
                     break;
+                case 'e':
+                    shoot();
+                    break;
                 
             }
             if (gameActive != true) {
                 break;
             }
+
+            updateBullets();
+            updateEnemies();
+
+            if (gameActive != true) {
+                break;
+            }
+
             long startTime = System.currentTimeMillis();
 
             System.out.print("\033[?25l\033[2J\033[H");

@@ -1,6 +1,7 @@
 public class Enemy {
     boolean dead;
     int reward;
+    int x, y;
 
     Enemy() {
         this.dead = false;
