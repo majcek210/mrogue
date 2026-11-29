@@ -4,6 +4,28 @@ A simple roguelike game for the terminal, made with Java (:
 
 You're the `@`. You walk through rooms, shoot enemies and try to get as many points as you can before you die. Rooms get generated as you walk into them, so every run is a bit different.
 
+## Download and run
+
+Grab the latest version from the [Releases](https://github.com/majcek210/mrogue/releases) page. There are two options:
+
+**Windows (no Java needed)**
+
+1. Download `mrogue-windows.zip`
+2. Unzip it
+3. Open the `mrogue` folder and run `mrogue.exe`
+
+Keep the whole folder together, the exe needs the other files next to it.
+
+**Any OS (needs Java 17 or newer)**
+
+1. Download `mrogue.jar`
+2. Open a terminal in the folder where you saved it
+3. Run:
+
+        java -jar mrogue.jar
+
+Either way, play it in a real terminal (Windows Terminal, PowerShell, cmd or the VS Code terminal). It doesn't work in an IDE's Run/Output panel because that can't read single key presses.
+
 ## Controls
 
 - `W` `A` `S` `D` to move (tap, don't hold)
@@ -22,17 +44,21 @@ I'm learning Java and got the idea, why not make a simple game with it. I learne
 
 ## Local development
 
-Only works on Windows for now xd
+The dev scripts only work on Windows for now xd. You need a JDK 17 or newer (I use 21).
 
     git clone https://github.com/majcek210/mrogue
     cd mrogue
     ./dev.ps1
 
-Run it in a real terminal (Windows Terminal or the VS Code terminal). It doesn't work in the IDE's Run/Output panel because that can't read single key presses.
+To build the jar and the exe yourself:
+
+    ./build.ps1
+
+You'll find both in the `dist` folder. GitHub Actions also builds them on every push, and when I push a version tag (like `v1.0.0`) it makes a new release automatically.
 
 ## AI usage
 
-AI was used to find bugs and help with some parts of the code, like the bullets and enemies. I went through the code myself and fixed bugs on my own where I could. The build script was written by AI.
+AI was used to find bugs and help with some parts of the code, like the bullets and enemies. I went through the code myself and fixed bugs on my own where I could. Build script and build worflow were written by claude.
 
 ## Note for reviewers
 
