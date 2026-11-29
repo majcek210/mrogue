@@ -1,5 +1,3 @@
-import javax.lang.model.element.ModuleElement.DirectiveKind;
-
 import org.jline.terminal.Terminal;
 import org.jline.terminal.TerminalBuilder;
 
@@ -7,12 +5,19 @@ public class Game {
 
     static final int W = 40, H = 10;
     static final int RGW = 40, RGH = 40; //how many cells / rooms there can be
-    static final int fps = 60;
+    static final int fps = 20;
+    static boolean gameActive = true;
+
+    // Score
+
+    static Player player = new Player();
+
 
 
     enum RoomType {
         Start,
-        Hall,
+        HorizontalHall,
+        MainHall;
     }
 
     public enum CordDirecton {
@@ -61,8 +66,11 @@ public class Game {
                 case Start:
                     generateStartRoom();
                     break;
-                case Hall:
-                    generateHall();
+                case MainHall:
+                    generateMainHall();
+                    break;
+                case HorizontalHall:
+                    generateHorizontalHall();
                     break;
             }
         }
@@ -71,7 +79,13 @@ public class Game {
             // fisrt do something for start room
             addDoor(CordDirecton.E);
         }
-        private void generateHall() {
+        private void generateMainHall() {
+            addDoor(CordDirecton.E);
+            addDoor(CordDirecton.N);
+            addDoor(CordDirecton.S);
+            addDoor(CordDirecton.W);
+        }
+        private void generateHorizontalHall() {
                 //do something here 
                 addDoor(CordDirecton.E);
         }
@@ -125,8 +139,14 @@ public class Game {
     }
 
     static RoomType generateRoomType() {
+
+        int chose = (int)(Math.random() * 101); // found this formula on some wiki
+
+        if (chose > 50) {
+            return RoomType.HorizontalHall;
+        }
         // decide here some how
-        return RoomType.Hall;
+        return RoomType.MainHall;
     }
 
     static GameRoom createRoom(int x, int y, RoomType type) {
@@ -238,7 +258,7 @@ public class Game {
         currentRoom.x = nextX;
         currentRoom.y = nextY;
 
-        switch (direction) {
+        switch (direction) { 
 
             case E:
                 px = 1;
@@ -267,6 +287,26 @@ public class Game {
 
     }
 
+    private static void gameOver() {
+        System.out.print("\033[?25l\033[2J\033[H");
+        System.out.flush();
+
+        gameActive = false;
+
+        System.out.println("------------------------------");
+        System.out.println("           Game over!         ");
+        System.out.println("------------------------------");
+        System.out.println("You finished with score: " + player.score);
+
+    }
+
+    private static void removeHeath(int numb) {
+        boolean isAlive = player.damage(numb);
+
+        if (!isAlive) gameOver();
+
+    }
+
 
     private static void render() {
         GameRoom room = retriveRoom(currentRoom.x, currentRoom.y);
@@ -290,11 +330,10 @@ public class Game {
             System.out.println(line);
         }
 
-        System.out.println();
+        System.out.println("Room: (" + currentRoom.x + ", " + currentRoom.y + ") | Pos: (" + px + ", " + py + ")");
 
-        System.out.println("Room: (" + currentRoom.x + ", " + currentRoom.y + ")");
-
-        System.out.println("Pos: (" + px + ", " + py + ")");
+        System.out.println("Health: " + player.health + " | Score: " + player.score);
+        removeHeath(1);
     }
 
 
@@ -383,6 +422,19 @@ public class Game {
         ) {
             terminal.enterRawMode();
             
+            System.out.println("-----------------------------------------------------");
+            System.out.println("Welcome to mrogue");
+            System.out.println("Tap(NOT HOLD) WASD for movement | @ - you | q to quit");
+            System.out.println("Get as much points as you can!");
+            System.out.println("-----------------------------------------------------");
+            System.out.println("Press any key to continue | v1(alpha) | made by @majcek210");
+
+
+            while (true) {
+                if (terminal.reader().ready()) {
+                    break;
+                }
+            }
         while (true) {
 
             if (terminal.reader().ready()) {
@@ -394,6 +446,8 @@ public class Game {
 
             switch (latestInput) {
                 case 'q':
+                    gameActive = false;
+                    gameOver();
                     break;
                 case 'w':
                     move(CordDirecton.N);
@@ -409,7 +463,7 @@ public class Game {
                     break;
                 
             }
-            if (latestInput == 'q') {
+            if (gameActive != true) {
                 break;
             }
             long startTime = System.currentTimeMillis();
